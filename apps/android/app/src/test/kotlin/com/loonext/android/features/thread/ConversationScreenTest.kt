@@ -30,6 +30,8 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
@@ -925,6 +927,42 @@ class ConversationScreenTest {
         press("depuis")
         waitFor("Notes")
         shoot("thread-work-fr")
+    }
+
+    private fun toOthers(vararg more: String): List<String> {
+        val people = (listOf("""{"phone_e164":"+14155550122","contact_id":"k2","name":"Dana Sample"}""", """{"phone_e164":"+14155550177","contact_id":null,"name":null}""") + more)
+            .joinToString(",", prefix = ""","also_to":[""", postfix = "]")
+        return listOf(
+            said("m5", at(0, "08:34"), "inbound", "Thank you all", people),
+            ours("o4", at(0, "08:33"), "Thursday at 9 it is!"),
+            said("m4", at(0, "08:32"), "inbound", "Or Friday after lunch?", people),
+            said("m3", at(0, "08:31"), "inbound", "Does Thursday at 9 work for everybody?", people),
+        ) + firstTexts.takeLast(2)
+    }
+
+    @Test fun `picture of texts that went to others too`() {
+        show(Given(toOthers()))
+        waitFor("Also sent to Dana Sample and (415)\u00A0555-0177. Only Maria Alvarez gets your reply.")
+        shoot("thread-others")
+        press("Or Friday")
+        waitFor("Mark done")
+        assertTrue("an older one says it in its menu", shows("also sent to Dana Sample"))
+        shoot("thread-others-pressed")
+    }
+
+    @Test fun `picture of a text that went to seven others`() {
+        show(Given(toOthers(*Array(5) { """{"phone_e164":"+1415555018$it","contact_id":null,"name":null}""" })))
+        waitFor("Also sent to Dana Sample")
+        shoot("thread-others-seven")
+        compose.onNodeWithText("and 6 others", substring = true).performFirstLinkClick { (it.item as LinkAnnotation.Clickable).tag == "6 others" }
+        shoot("thread-others-seven-open")
+    }
+
+    @Test @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun `picture of texts that went to others too, in French and dark`() {
+        show(Given(toOthers()), dark = true, locale = "fr-CA", fontScale = 1.4f)
+        waitFor("Aussi envoyé à Dana Sample et (415)\u00A0555-0177")
+        shoot("thread-others-fr")
     }
 
     @Test fun `picture of the ways to have been paid`() {

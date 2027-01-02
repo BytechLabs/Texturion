@@ -109,6 +109,19 @@ final class ContactsNanpTests: XCTestCase {
         XCTAssertEqual(Nanp.normalize("4165550123"), "+14165550123")
     }
 
+    func testReadsANumberAsItWasCopied() {
+        for copied in [
+            "\u{202A}+1 (416) 555\u{2011}0182\u{202C}", "416\u{2013}555\u{2013}0182", "tel:+14165550182",
+            "TEL: 416-555-0182", "416/555-0182", "1 (416) / 555-0182", "\u{00A0}416\u{00A0}555\u{00A0}0182\u{FEFF}",
+        ] {
+            XCTAssertEqual(Nanp.normalize(copied), "+14165550182", copied)
+        }
+        for text in ["2027/01/01 09", "416/555-018", "416-555-0182 x12", "tel:"] {
+            XCTAssertNil(Nanp.normalize(text), text)
+        }
+        XCTAssertEqual(Nanp.formatAsYouType("\u{202A}+1 416 555 0182\u{202C}"), "(416) 555-0182")
+    }
+
     func testAcceptsTollFreeAndRejectsUnsupportedInputs() {
         XCTAssertNil(Nanp.normalize("876-555-0123")) // Jamaica
         XCTAssertEqual(Nanp.normalize("800 555 0123"), "+18005550123")

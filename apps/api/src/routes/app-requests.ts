@@ -6,8 +6,8 @@
  *   POST /v1/app-requests/:id/allow     the press on Allow
  *   POST /v1/app-requests/:id/refuse    the press on Cancel
  *
- * The page hands over the ticket `/oauth/authorize` passed it through the
- * browser's address bar. Only a ticket this server made in the last ten
+ * The page hands over the ticket `/oauth/authorize` passed it after the `#`
+ * of the page's address. Only a ticket this server made in the last ten
  * minutes is taken, what it holds is checked again by the same check, and a
  * ticket stores one request: the person who stored it gets the same request
  * again while it waits, and nobody else gets anything. Looking stores nothing,
@@ -33,7 +33,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { z } from "zod";
 
-import { announceAppConnected } from "../auth/account-notices";
+import { sendAppNoticesOf } from "../auth/account-notices";
 import { signInProofRefusal } from "../auth/confirm-action";
 import { refusedWhileStopped } from "../auth/not-me";
 import { backToTheApp, checkAllowRequest } from "../connected-apps/allow-request";
@@ -47,6 +47,8 @@ import type { AppTokenKeyring } from "../connected-apps/token";
 import type { AppEnv } from "../context";
 import { getDb } from "../db";
 import { getEnv } from "../env";
+import { afterResponse } from "../http/after-response";
+import { reportHandledFailure } from "../observability/capture";
 import { parseJsonBody, pathUuid } from "./core/http";
 
 export const appRequestRoutes = new Hono<AppEnv>();
@@ -320,6 +322,25 @@ const allowSchema = z.strictObject({
   number_ids: z.array(z.string().regex(UUID)).max(200),
 });
 
+/**
+ * Who is told was written down by the press. This sends it once the answer has
+ * left, and what does not go now is sent by the task that tries again, so
+ * nothing here can fail the answer: the connection is made.
+ *
+ * Without the connection nobody is asked: that would be everybody's emails.
+ */
+function tellOfThePress(c: Context<AppEnv>, connection: unknown): void {
+  const env = getEnv(c.env);
+  const sending =
+    typeof connection === "string" && UUID.test(connection)
+      ? sendAppNoticesOf(env, connection)
+      : Promise.reject(new TypeError("app_allow answered no connection to tell people about"));
+  afterResponse(
+    c,
+    sending.catch((error: unknown) => reportHandledFailure(env, "app-connected-notice", error)),
+  );
+}
+
 appRequestRoutes.post("/app-requests/:id/allow", async (c) => {
   const env = getEnv(c.env);
   const keyring = connecting(env);
@@ -349,9 +370,10 @@ appRequestRoutes.post("/app-requests/:id/allow", async (c) => {
     p_code_hash: code.hash,
   });
   if (error) return refusedBy(c, "app_allow", error);
-  const back = backAddress("app_allow", oneRow("app_allow", data), stored.app);
+  const made = oneRow("app_allow", data);
+  const back = backAddress("app_allow", made, stored.app);
 
-  announceAppConnected(c, { name: stored.app.name, forPerson: stored.forPerson });
+  tellOfThePress(c, made.connection_id);
   c.header("Cache-Control", "no-store");
   return c.json({ go_to: backToTheApp(env, back.redirectUri, { code: code.token }, back.state) });
 });

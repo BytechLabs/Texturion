@@ -1310,6 +1310,7 @@ final class ThreadController {
     }
 
     func setStatus(_ status: String) {
+        let before = conversation?.status
         Task {
             do {
                 applyConversationRow(
@@ -1319,6 +1320,10 @@ final class ThreadController {
                         status: status
                     )
                 )
+                // #295: closing takes it out of the inbox, the one status with no way back in sight.
+                if status == ConversationStatus.closed, let before, before != status {
+                    notifyUndoable(t("inbox.conversationClosed")) { [weak self] in self?.setStatus(before) }
+                }
                 try? await refreshEvents()
             } catch {
                 notify(error.userMessage)
@@ -1351,6 +1356,15 @@ final class ThreadController {
     }
 
     func setAssignee(_ userId: String?) {
+        let before = conversation?.assigned_user_id
+        guard userId != before else { return }
+        giveTo(userId) { [weak self] in
+            guard let self else { return }
+            self.notifyUndoable(self.whoseNow(userId)) { [weak self] in self?.giveTo(before) }
+        }
+    }
+
+    private func giveTo(_ userId: String?, done: @escaping @MainActor () -> Void = {}) {
         Task {
             do {
                 applyConversationRow(
@@ -1360,11 +1374,19 @@ final class ThreadController {
                         userId: userId
                     )
                 )
+                done()
                 try? await refreshEvents()
             } catch {
                 notify(error.userMessage)
             }
         }
+    }
+
+    private func whoseNow(_ userId: String?) -> String {
+        guard let userId else { return t("thread.unassigned") }
+        if userId == meUserId { return t("thread.assignedToYou") }
+        let name = members.first { $0.user_id == userId }?.display_name ?? ""
+        return t("thread.assignedTo", ["name": name.isBlank ? t("thread.teammate") : name])
     }
 
     /// #301: the workspace's own source list, for the panel's picker.

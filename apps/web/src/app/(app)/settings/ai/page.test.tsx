@@ -27,6 +27,7 @@ const page = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
   usage: {} as Record<string, unknown>,
   role: "owner",
+  flags: {} as Record<string, boolean>,
   mutate: vi.fn(),
   mutateAsync: vi.fn(),
   toastError: vi.fn(),
@@ -40,11 +41,14 @@ vi.mock("@/lib/api/ai-settings", () => ({
   }),
 }));
 vi.mock("@/lib/api/usage", () => ({ useUsage: () => page.usage }));
+vi.mock("@/lib/api/me-company", () => ({ useMeCompany: () => ({ data: { flags: page.flags } }) }));
+vi.mock("@/components/lou/lou-asking", () => ({ LouAsking: () => <textarea aria-label="asking" /> }));
 vi.mock("@/lib/company/provider", () => ({ useActiveCompany: () => ({ role: page.role }) }));
 vi.mock("sonner", () => ({ toast: { error: page.toastError } }));
 
 beforeEach(() => {
   page.role = "owner";
+  page.flags = {};
   page.usage = { data: undefined };
   page.mutate.mockReset();
   page.mutateAsync.mockReset().mockResolvedValue(ALL_ON);
@@ -193,5 +197,14 @@ describe(LouPage, () => {
     page.settings = { isPending: false, isError: false, data: ALL_ON };
     render(<LouPage />);
     expect(screen.getAllByRole("switch")).toHaveLength(Object.keys(LOU_SKILLS).length);
+    expect(screen.queryByRole("textbox", { name: "asking" })).toBeNull();
+  });
+
+  it("is the place to ask where asking is switched on for the workspace, with the list left in Settings", () => {
+    page.settings = { isPending: false, isError: false, data: ALL_ON };
+    page.flags = { "rollout:lou": true };
+    render(<LouPage />);
+    expect(screen.queryAllByRole("textbox", { name: "asking" })).toHaveLength(1);
+    expect(screen.queryAllByRole("switch")).toHaveLength(0);
   });
 });

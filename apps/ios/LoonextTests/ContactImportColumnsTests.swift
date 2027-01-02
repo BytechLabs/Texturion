@@ -146,6 +146,18 @@ final class ContactImportColumnsTests: XCTestCase {
         XCTAssertEqual(found[.lastName].map { google[$0] }, "Family Name")
     }
 
+    func testTheMobileIsThePhoneAndFrenchHeadingsAreRead() {
+        XCTAssertEqual(
+            ContactColumns.detect(["Name", "Home Phone", "Mobile Phone"]),
+            [.name: 0, .phone: 2, .otherPhone: 1]
+        )
+        XCTAssertEqual(
+            ContactColumns.detect(["Prénom", "Nom", "Téléphone", "Cellulaire", "Courriel"]),
+            [.firstName: 0, .lastName: 1, .otherPhone: 2, .phone: 3, .email: 4]
+        )
+        XCTAssertEqual(ContactColumns.detect(["Account Number", "Name"]), [.name: 1])
+    }
+
     func testTheFlagVocabulariesAreTheSharedContracts() throws {
         let source = try sharedHeadersSource()
         XCTAssertEqual(try sharedStringList("FLAG_TRUE", in: source), ContactColumns.flagTrue)

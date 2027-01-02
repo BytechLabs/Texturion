@@ -12,7 +12,7 @@ import type { MemberRole } from "../context";
 import type { getDb } from "../db";
 import { louProposable } from "./lou-card";
 import { louCheckRequest } from "./lou-operations";
-import { LOU_BACK_UNDER, LOU_NOT_DONE, LOU_PRESS_SET_MOST, LOU_PRESS_STATUS, LOU_SAYS_HOW_IT_WENT, louDismiss, louPressOne, louPressSet, louSentFor, louUndo } from "./lou-press";
+import { LOU_BACK_UNDER, LOU_NOT_DONE, LOU_PRESS_SET_MOST, LOU_PRESS_STATUS, LOU_SAYS_HOW_IT_WENT, LOU_SAYS_HOW_MANY, louDismiss, louKeptEnd, louPressOne, louPressSet, louSentFor, louUndo } from "./lou-press";
 import type { LouPressing, LouSent, LouTook } from "./lou-press";
 import { LOU_ONE_THING } from "./lou-proposals";
 import type { LouProposal } from "./lou-proposals";
@@ -30,6 +30,8 @@ const PAT = id(4);
 const TAG = id(50);
 const REPLY = id(51);
 const TALK = id(60);
+const TALK_TOO = id(61);
+const AVERY = id(70);
 
 interface Task {
   number: number;
@@ -51,6 +53,7 @@ function world() {
   ];
   const tags: LouRow[] = [{ lou_id: TAG, lou_part: null, name: "Spring" }];
   const reply = { name: "Thanks" };
+  const avery = { name: "Avery Stone" };
   const asked: LouQuery[] = [];
   const reader: LouReader = {
     read(query) {
@@ -73,7 +76,12 @@ function world() {
         profiles: () => people.map((one) => ({ ...one })),
         tags: () => tags.map((one) => ({ ...one })),
         templates: () => [{ lou_id: REPLY, lou_part: null, name: reply.name, was_name: reply.name }],
-        conversations: () => [{ lou_id: TALK, lou_part: null, name: "Avery Stone" }],
+        contacts: () => [{ lou_id: AVERY, lou_part: null, name: avery.name, number: "+12125550144", was_name: avery.name }],
+        conversations: () => [
+          // Called by its customer, whose id no request about the conversation names.
+          { lou_id: TALK, lou_part: null, name: avery.name, lou_from: [AVERY] },
+          { lou_id: TALK_TOO, lou_part: null, name: "Jordan Blake" },
+        ],
       };
       const rows = Object.hasOwn(held, table) ? (held[table]?.() ?? []) : [];
       // A read is answered with what it asked for and nothing more, as the database does.
@@ -99,9 +107,10 @@ function world() {
       if (Array.isArray(body.assignee_ids)) task.crew = body.assignee_ids as string[];
     }
     if (request.method === "PATCH" && request.path === `/v1/templates/${REPLY}` && typeof body.name === "string") reply.name = body.name;
+    if (request.method === "PATCH" && request.path === `/v1/contacts/${AVERY}` && typeof body.name === "string") avery.name = body.name;
     return Promise.resolve(answer ?? { status: 200, code: null });
   };
-  return { tasks, people, reader, asked, sent, send, answers };
+  return { tasks, people, avery, reader, asked, sent, send, answers };
 }
 
 type Kept = Record<string, unknown> & { id: string; status: string };
@@ -749,6 +758,92 @@ describe("a press for a text", () => {
   });
 });
 
+describe("a press for several conversations to go to the Trash", () => {
+  const several = (ids: string[] = [TALK, TALK_TOO]): LouProposal => {
+    const operation = louProposable("owner").find((one) => one.op === "POST /v1/conversations/delete");
+    const check = operation === undefined ? { ok: false as const } : louCheckRequest(operation, { ids }, null);
+    if (!check.ok) throw new Error("deleting several conversations is no longer Lou's to propose");
+    return { op: "POST /v1/conversations/delete", ids: {}, body: check.body, query: check.query, press: check.press, reaches: check.reaches, leftOut: [], more: false };
+  };
+  const answered = async (took: LouTook, proposal = several()) => {
+    const p = await pressing([proposal], { role: "owner" });
+    p.as = {
+      ...p.as,
+      send(request) {
+        p.sent.push(request);
+        return Promise.resolve(took);
+      },
+    };
+    return p;
+  };
+
+  it("asks the route how many it deleted, and is done when that is every one it was asked for", async () => {
+    const p = await answered({ status: 200, code: null, did: 2 });
+    await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "done", code: null, undo: false });
+    expect(p.sent).toEqual([{ method: "POST", path: "/v1/conversations/delete", body: { ids: [TALK, TALK_TOO] }, key: kept(1), went: null, many: { at: ["deleted"], asked: 2 } }]);
+    expect([p.status(1), p.result(1)]).toEqual(["done", 200]);
+    // Each route that is known to do fewer than it is asked for, where it says how many, and what it was asked for.
+    expect(LOU_SAYS_HOW_MANY).toEqual({ "POST /v1/conversations/delete": { at: ["deleted"], of: "ids" } });
+  });
+
+  it("does not call done what deleted fewer than it was asked for, and says nothing changed only where none was", async () => {
+    // One of two went. Something changed, and it is not what the card said: nobody is told that it is done or that nothing happened.
+    const some = await answered({ status: 200, code: null, did: 1 });
+    await expect(louPressOne(kept(1), some.as)).resolves.toEqual({ id: kept(1), outcome: "failed", code: null, undo: false });
+    expect([some.status(1), some.result(1)]).toEqual(["refused", null]);
+    // None went: nothing changed, and that is said.
+    const none = await answered({ status: 200, code: null, did: 0 });
+    await expect(louPressOne(kept(1), none.as)).resolves.toEqual({ id: kept(1), outcome: "refused", code: LOU_NOT_DONE, undo: false });
+    expect([none.status(1), none.result(1)]).toEqual(["refused", LOU_PRESS_STATUS.notDone]);
+  });
+
+  it("does not call done a yes that does not say how many, or says a number that cannot be", async () => {
+    for (const did of [undefined, null, 3, -1, 1.5, Number.NaN, "2"]) {
+      const p = await answered({ status: 200, code: null, did: did as number });
+      await expect(louPressOne(kept(1), p.as)).resolves.toEqual({ id: kept(1), outcome: "failed", code: null, undo: false });
+      expect([p.status(1), p.result(1)]).toEqual(["refused", null]);
+    }
+  });
+
+  it("reads a refusal and a server's error as for any other change, whatever number stands beside it", async () => {
+    const no = await answered({ status: 403, code: "forbidden", did: 2 });
+    await expect(louPressOne(kept(1), no.as)).resolves.toEqual({ id: kept(1), outcome: "refused", code: "forbidden", undo: false });
+    const fell = await answered({ status: 502, code: null, did: 2 });
+    await expect(louPressOne(kept(1), fell.as)).resolves.toEqual({ id: kept(1), outcome: "failed", code: null, undo: false });
+  });
+
+  it("counts what is asked for off the request, each conversation once, and sends nothing that asks for none", () => {
+    const twice = { ...several(), body: { ids: [TALK, TALK_TOO, TALK] } };
+    expect(louSentFor(twice, kept(1))?.many).toEqual({ at: ["deleted"], asked: 2 });
+    expect(louSentFor(several([TALK]), kept(1))?.many).toEqual({ at: ["deleted"], asked: 1 });
+    for (const body of [null, {}, { ids: [] }, { ids: TALK }, { other: [TALK] }]) expect(louSentFor({ ...several(), body }, kept(1))).toBeNull();
+    // A route whose yes is the whole answer is asked for no number.
+    expect(louSentFor(change(1, { title: "Fix the sink" }), kept(1))).not.toHaveProperty("many");
+  });
+});
+
+describe("how a kept proposal stands", () => {
+  it("calls a refusal only what the app itself said no to, and cannot tell of anything else that was not a yes", async () => {
+    expect(louKeptEnd("refused", 409)).toBe("refused");
+    expect(louKeptEnd("refused", LOU_PRESS_STATUS.notRun)).toBe("refused");
+    expect(louKeptEnd("refused", LOU_PRESS_STATUS.notDone)).toBe("refused");
+    for (const answered of [null, undefined, 500, 502, 302, 200, 99, 600, 409.5, "409"]) expect(louKeptEnd("refused", answered)).toBe("unknown");
+    expect(louKeptEnd("done", 200)).toBe("done");
+    expect(louKeptEnd("done", 201)).toBe("done");
+    for (const answered of [null, 409, 500]) expect(louKeptEnd("done", answered)).toBe("unknown");
+    // Handed over for a press that never said how it ended.
+    expect(louKeptEnd("pressed", null)).toBe("unknown");
+    expect(louKeptEnd("pressed", 200)).toBe("unknown");
+    expect([louKeptEnd("waiting", null), louKeptEnd("dismissed", null), louKeptEnd("undone", 200)]).toEqual(["waiting", "dismissed", "undone"]);
+    expect([louKeptEnd("gone", 200), louKeptEnd(null, 200), louKeptEnd(7, 200)]).toEqual([null, null, null]);
+    // What the database keeps for each way a press ends reads back as that way.
+    const p = await pressing([change(1, { title: "Fix the sink" }), change(2, { title: "Check the pump today" }), change(2, { priority: "high" })]);
+    p.answers.set(`/v1/tasks/${id(2)}`, { status: 502, code: null });
+    await louPressSet(SET, [kept(1), kept(2), kept(3)], p.as);
+    expect([1, 2, 3].map((n) => louKeptEnd(p.status(n), p.result(n)))).toEqual(["done", "unknown", "refused"]);
+  });
+});
+
 describe("one press for a set", () => {
   const four = () => [change(1, { title: "Fix the sink" }), change(2, { title: "Check the pump today" }), change(1, { priority: "high" }), change(2, { assigned_user_id: SAM })];
   const all = [kept(1), kept(2), kept(3), kept(4)];
@@ -770,17 +865,218 @@ describe("one press for a set", () => {
   });
 
   it("reads every card of the set before its first change, so a set does not stop on its own changes", async () => {
-    // The first renames the task the third is about: read one by one, the third would no longer be as its card said.
+    // The first renames the task the third is about: read only at its turn, the third would no longer be as its card said.
     const p = await pressing(four());
     const order: string[] = [];
     const { reader, send } = noting(p, order);
     const pressed = await louPressSet(SET, all, { ...p.as, reader, send });
     expect(pressed.outcome).toBe("done");
+    expect(pressed.results.map((one) => one.outcome)).toEqual(["done", "done", "done", "done"]);
     const first = order.indexOf("send");
-    const last = order.lastIndexOf("send");
-    // No read between the first change and the last: what follows marks the ways back.
-    expect(order.slice(first, last + 1).every((one) => one === "send")).toBe(true);
     expect(order.slice(0, first).length).toBeGreaterThanOrEqual(2);
+    expect(order.slice(0, first).every((one) => one === "read")).toBe(true);
+  });
+
+  it("reads each change after the first once more just before its turn, and the first not again", async () => {
+    const p = await pressing(four());
+    const order: string[] = [];
+    const { reader, send } = noting(p, order);
+    await louPressSet(SET, all, { ...p.as, reader, send });
+    const sends = order.flatMap((one, at) => (one === "send" ? [at] : []));
+    expect(sends).toHaveLength(4);
+    // Nothing is read between the read of them all and the first change. Before each later change something is.
+    const before = (n: number) => order.slice((sends[n - 1] ?? -1) + 1, sends[n]).filter((one) => one === "read").length;
+    expect([before(1), before(2), before(3)].every((reads) => reads >= 1)).toBe(true);
+    const alone = await pressing([change(1, { title: "Fix the sink" })]);
+    const single: string[] = [];
+    await louPressSet(SET, [kept(1)], { ...alone.as, ...noting(alone, single) });
+    const only = single.indexOf("send");
+    // One change alone is read once before it runs: every read before its send belongs to that one read of the card.
+    const whole = await pressing([change(1, { title: "Fix the sink" })]);
+    const justRead: string[] = [];
+    await louSee([change(1, { title: "Fix the sink" })], { reader: noting(whole, justRead).reader, showing, currency: "usd" });
+    expect(single.slice(0, only)).toHaveLength(justRead.length);
+  });
+
+  /** The same way to send, with something a colleague does once the change at `after` has gone through. */
+  const meanwhile = (p: Awaited<ReturnType<typeof pressing>>, after: number, colleague: () => void): LouPressing["send"] => {
+    let gone = 0;
+    return async (request) => {
+      const took = await p.send(request);
+      gone += 1;
+      if (gone === after) colleague();
+      return took;
+    };
+  };
+  const task = (p: Awaited<ReturnType<typeof pressing>>, n: number): Task => {
+    const one = p.tasks.get(id(n));
+    if (one === undefined) throw new Error("no such task");
+    return one;
+  };
+
+  it("stops at a change whose record a colleague changed while the ones before it ran, and writes nothing over theirs", async () => {
+    const p = await pressing([change(1, { title: "Fix the sink" }), change(2, { title: "Check the pump today" }), change(2, { priority: "high" })]);
+    const send = meanwhile(p, 1, () => {
+      task(p, 2).title = "Check the pump with Pat";
+    });
+    const pressed = await louPressSet(SET, [kept(1), kept(2), kept(3)], { ...p.as, send });
+    expect(pressed.outcome).toBe("stopped");
+    expect(pressed.results).toEqual([
+      { id: kept(1), outcome: "done", code: null, undo: true },
+      { id: kept(2), outcome: "changed", code: null, undo: false },
+      { id: kept(3), outcome: "not_run", code: null, undo: false },
+    ]);
+    // Only the first was sent, and the colleague's words stand.
+    expect(p.sent.map((request) => request.path)).toEqual([`/v1/tasks/${id(1)}`]);
+    expect(task(p, 2)).toMatchObject({ title: "Check the pump with Pat", priority: "normal" });
+    // Kept as not done, with nothing to put back.
+    expect([p.status(2), p.result(2)]).toEqual(["refused", LOU_PRESS_STATUS.changed]);
+    expect([p.status(3), p.result(3)]).toEqual(["refused", LOU_PRESS_STATUS.notRun]);
+    await expect(louUndo(kept(2), p.as)).resolves.toMatchObject({ outcome: "gone" });
+    expect(task(p, 2).title).toBe("Check the pump with Pat");
+  });
+
+  it("stops where a colleague changed the very field a later change sets, on a record an earlier change of the set also changed", async () => {
+    // The first gives the task a new name, which the second's card shows too. A colleague then sets its priority, which the second sets.
+    const p = await pressing([change(1, { title: "Fix the sink" }), change(1, { priority: "high" })]);
+    const send = meanwhile(p, 1, () => {
+      task(p, 1).priority = "urgent";
+    });
+    const pressed = await louPressSet(SET, [kept(1), kept(2)], { ...p.as, send });
+    expect(pressed.results.map((one) => one.outcome)).toEqual(["done", "changed"]);
+    expect(task(p, 1)).toMatchObject({ title: "Fix the sink", priority: "urgent" });
+    expect(p.sent).toHaveLength(1);
+  });
+
+  it("runs a later change of a field that an earlier change of the same set set, and only while it holds what that one put there", async () => {
+    const twice = () => [change(1, { priority: "high" }), change(1, { priority: "urgent" })];
+    const p = await pressing(twice());
+    const pressed = await louPressSet(SET, [kept(1), kept(2)], p.as);
+    expect(pressed.results.map((one) => one.outcome)).toEqual(["done", "done"]);
+    expect(task(p, 1).priority).toBe("urgent");
+    // A colleague sets it to something neither the card nor the set put there.
+    const q = await pressing(twice());
+    const send = meanwhile(q, 1, () => {
+      task(q, 1).priority = "low";
+    });
+    const stopped = await louPressSet(SET, [kept(1), kept(2)], { ...q.as, send });
+    expect(stopped.results.map((one) => one.outcome)).toEqual(["done", "changed"]);
+    expect(task(q, 1).priority).toBe("low");
+    // Set back to exactly what the card said it was, the record is as the person was shown it, and the change runs.
+    const r = await pressing(twice());
+    const back = meanwhile(r, 1, () => {
+      task(r, 1).priority = "normal";
+    });
+    const ran = await louPressSet(SET, [kept(1), kept(2)], { ...r.as, send: back });
+    expect(ran.results.map((one) => one.outcome)).toEqual(["done", "done"]);
+  });
+
+  it("gives somebody of the crew under either name and still knows what the set itself put there", async () => {
+    // Who has a task is read as everybody on it, whichever of the two names a change sets.
+    const p = await pressing([change(1, { assigned_user_id: SAM }), change(1, { assignee_ids: [SAM, PAT] })]);
+    const pressed = await louPressSet(SET, [kept(1), kept(2)], p.as);
+    expect(pressed.results.map((one) => one.outcome)).toEqual(["done", "done"]);
+    expect(task(p, 1).crew).toEqual([SAM, PAT]);
+    const q = await pressing([change(1, { assigned_user_id: SAM }), change(1, { assignee_ids: [SAM, PAT] })]);
+    const send = meanwhile(q, 1, () => {
+      task(q, 1).crew = [PAT];
+    });
+    const stopped = await louPressSet(SET, [kept(1), kept(2)], { ...q.as, send });
+    expect(stopped.results.map((one) => one.outcome)).toEqual(["done", "changed"]);
+    expect(task(q, 1).crew).toEqual([PAT]);
+  });
+
+  it("runs a change whose card took its words from a record that an earlier change of the set changed, though it names that record nowhere", async () => {
+    // A conversation is called by its customer. The set renames the customer and then writes a note in their conversation.
+    const offered = (op: string, ids: Record<string, string>, body: unknown): LouProposal => {
+      const operation = louProposable("member").find((one) => one.op === op);
+      const check = operation === undefined ? { ok: false as const } : louCheckRequest(operation, body, null);
+      if (!check.ok) throw new Error(`${op} is no longer Lou's to propose`);
+      return { op, ids, body: check.body, query: check.query, press: check.press, reaches: check.reaches, leftOut: [], more: false };
+    };
+    const note = () => offered("POST /v1/conversations/:id/notes", { id: TALK }, { body: "Call back after five" });
+    const both = () => [offered("PATCH /v1/contacts/:id", { id: AVERY }, { name: "Avery Stone-Lee" }), note()];
+    expect(both().map((one) => [one.press, one.reaches])).toEqual([
+      ["crew_change", []],
+      ["crew_change", []],
+    ]);
+    const p = await pressing(both());
+    const pressed = await louPressSet(SET, [kept(1), kept(2)], p.as);
+    expect(pressed.results.map((one) => one.outcome)).toEqual(["done", "done"]);
+    expect(p.sent.map((request) => request.path)).toEqual([`/v1/contacts/${AVERY}`, `/v1/conversations/${TALK}/notes`]);
+    // Where somebody else named the customer anew instead, the set touched nothing the note's card was read from, and it stops.
+    const q = await pressing([change(1, { title: "Fix the sink" }), note()]);
+    const send = meanwhile(q, 1, () => {
+      q.avery.name = "Avery Stone-Lee";
+    });
+    const stopped = await louPressSet(SET, [kept(1), kept(2)], { ...q.as, send });
+    expect(stopped.results.map((one) => one.outcome)).toEqual(["done", "changed"]);
+  });
+
+  it("does not take a change of another record by the set for leave to run over a colleague's", async () => {
+    // The first changes task 1. Nothing of the set has touched task 2, so a mark that moved there is somebody else's doing.
+    const p = await pressing([change(1, { title: "Fix the sink" }), change(2, { priority: "high" })]);
+    const send = meanwhile(p, 1, () => {
+      task(p, 2).title = "Check the pump with Pat";
+    });
+    const pressed = await louPressSet(SET, [kept(1), kept(2)], { ...p.as, send });
+    expect(pressed.results.map((one) => one.outcome)).toEqual(["done", "changed"]);
+    expect(task(p, 2).priority).toBe("normal");
+  });
+
+  it("stops at a change whose record is gone by its turn", async () => {
+    const p = await pressing([change(1, { title: "Fix the sink" }), change(2, { priority: "high" })]);
+    const send = meanwhile(p, 1, () => {
+      p.tasks.delete(id(2));
+    });
+    const pressed = await louPressSet(SET, [kept(1), kept(2)], { ...p.as, send });
+    expect(pressed.results.map((one) => one.outcome)).toEqual(["done", "changed"]);
+    expect(p.sent).toHaveLength(1);
+  });
+
+  it("stops at a change whose card could no longer be made at its turn, though nothing it read has changed", async () => {
+    // Somebody new in the crew reads exactly like Sam. Every row the card was made from is as it was, and the card could no longer say who is meant.
+    const p = await pressing([change(1, { title: "Fix the sink" }), change(2, { assigned_user_id: SAM })]);
+    const send = meanwhile(p, 1, () => {
+      p.people.push({ lou_id: id(5), lou_part: null, name: "Sam Sample", role: "member", gone: false });
+    });
+    const pressed = await louPressSet(SET, [kept(1), kept(2)], { ...p.as, send });
+    expect(pressed.results.map((one) => one.outcome)).toEqual(["done", "changed"]);
+    expect(task(p, 2).crew).toEqual([PAT]);
+  });
+
+  it("stops at a change whose own fields can no longer be read at its turn", async () => {
+    // The first names the task anew, so the second's mark has moved by the set's own doing. What the second sets is then not read back.
+    const p = await pressing([change(1, { title: "Fix the sink" }), change(1, { assigned_user_id: SAM })]);
+    let blind = false;
+    const reader: LouReader = {
+      async read(query) {
+        const rows = await p.reader.read(query);
+        return blind ? rows.map((row) => Object.fromEntries(Object.entries(row).filter(([name]) => !name.startsWith("was_")))) : rows;
+      },
+    };
+    const send = meanwhile(p, 1, () => {
+      blind = true;
+    });
+    const pressed = await louPressSet(SET, [kept(1), kept(2)], { ...p.as, reader, send });
+    expect(pressed.results.map((one) => one.outcome)).toEqual(["done", "changed"]);
+    expect(task(p, 1).crew).toEqual([]);
+  });
+
+  it("runs nothing it could not read again at its turn, and does not call it changed", async () => {
+    const p = await pressing([change(1, { title: "Fix the sink" }), change(2, { priority: "high" }), change(2, { assigned_user_id: SAM })]);
+    let down = false;
+    const reader: LouReader = { read: (query) => (down ? Promise.reject(new Error("down")) : p.reader.read(query)) };
+    const send = meanwhile(p, 1, () => {
+      down = true;
+    });
+    const pressed = await louPressSet(SET, [kept(1), kept(2), kept(3)], { ...p.as, reader, send });
+    expect(pressed.outcome).toBe("stopped");
+    expect(pressed.results.map((one) => one.outcome)).toEqual(["done", "failed", "not_run"]);
+    expect(p.sent).toHaveLength(1);
+    expect(task(p, 2)).toMatchObject({ priority: "normal", crew: [PAT] });
+    expect([p.status(2), p.result(2)]).toEqual(["refused", LOU_PRESS_STATUS.changed]);
+    expect(p.problems).toContain("read Error");
   });
 
   it("stops at the first change the app does not take, and leaves the rest unrun", async () => {

@@ -1764,6 +1764,20 @@ describe("PATCH /v1/messages/:id — pin state (#3)", () => {
     expect(body).not.toHaveProperty("body_tsv");
   });
 
+  it("answers with who else got the text by name, as the lists do", async () => {
+    const stubs = pinStubs({ direction: "inbound", also_to: ["+14155550101"] });
+    stubFetch(
+      ...stubs.all,
+      stubRoute(restMatch(env, "GET", "contacts"), () => [{ id: "c9", name: "Dana Sample", phone_e164: "+14155550101" }]).route,
+      stubRoute(restMatch(env, "GET", "contact_phones"), () => []).route,
+      stubRoute(restMatch(env, "GET", "phone_numbers"), () => []).route,
+    );
+    const response = await patchMessage({ pinned: true });
+    await expect(response.json()).resolves.toMatchObject({
+      also_to: [{ phone_e164: "+14155550101", contact_id: "c9", name: "Dana Sample" }],
+    });
+  });
+
   it("unpins: nulls both columns via the atomic RPC", async () => {
     const stubs = pinStubs({
       pinned_at: PINNED_AT,

@@ -497,8 +497,8 @@ function TaskDetailLoaded({
       </div>
 
       {canChange && (task.message_id !== null && task.conversation_id !== null
-        ? <TaskNoteComposer taskId={task.id} conversationId={conversationId} onPosted={setPostedId} />
-        : <TaskCommentComposer taskId={task.id} onPosted={setPostedId} />)}
+        ? <TaskNoteComposer key={task.id} taskId={task.id} conversationId={conversationId} onPosted={setPostedId} />
+        : <TaskCommentComposer key={task.id} taskId={task.id} onPosted={setPostedId} />)}
 
       <ScopeDialog
         open={scopeAsk !== null}

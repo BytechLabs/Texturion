@@ -92,9 +92,31 @@ enum Nanp {
         return code.range(of: #"^(?:[2-9]11|112|988)$"#, options: .regularExpression) == nil ? nil : code
     }
 
+    /// A number as copied from a contact card, a web page or a chat: with marks nobody sees,
+    /// long dashes, "tel:" in front, or a slash after the area code. As `plainPhoneInput` in
+    /// packages/shared/src/nanp.ts.
+    static func plain(_ raw: String) -> String {
+        var input = ""
+        for scalar in raw.unicodeScalars {
+            switch scalar.value {
+            case 0x200B ... 0x200F, 0x202A ... 0x202E, 0x2060, 0x2066 ... 0x2069, 0xFEFF: continue
+            case 0x2010 ... 0x2015, 0x2212: input += "-"
+            default: input.unicodeScalars.append(scalar)
+            }
+        }
+        input = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if input.lowercased().hasPrefix("tel:") {
+            input = input.dropFirst(4).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard let areaCode = input.range(
+            of: #"^(?:\+?1[\s.-]*)?\(?[0-9]{3}\)?\s*/"#, options: .regularExpression
+        ) else { return input }
+        return "\(input[areaCode].dropLast())-\(input[areaCode.upperBound...])"
+    }
+
     /// A complete US/CA or toll-free number entered as national or +1 format.
     static func normalize(_ raw: String) -> String? {
-        let input = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let input = plain(raw)
         guard input.range(of: #"^\+?[0-9\s().-]+$"#, options: .regularExpression) != nil,
               !input.hasPrefix("+") || input.hasPrefix("+1")
         else { return nil }
@@ -112,7 +134,7 @@ enum Nanp {
 
     /// Format a partial number while preserving input that needs correction.
     static func formatAsYouType(_ raw: String) -> String {
-        let input = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let input = plain(raw)
         guard input.range(of: #"^\+?[0-9\s().-]*$"#, options: .regularExpression) != nil,
               !input.hasPrefix("+") || input.hasPrefix("+1")
         else { return raw }

@@ -657,6 +657,20 @@ describe("handleInboundMessage — notify runs before media download", () => {
     expect(away.calls).toHaveLength(0);
   });
 
+  it.each([
+    ["names who else got a group text, without the sender and our number",
+      ["+16135551000", "+16135550100", "+16135552000", "+16135553000", "+16135552000"], ["+16135552000", "+16135553000"]],
+    ["reads the numbers from records too, and leaves out what isn't one",
+      [{ phone_number: "+16135552000" }, { phone_number: "someone@example.com" }, null, 7], ["+16135552000"]],
+    ["says nothing of others for a text to us alone", ["+16135550100"], undefined],
+    ["ignores a list that isn't one", "+16135552000", undefined],
+  ])("%s", async (_name, cc, expected) => {
+    const thread = threadStub({});
+    serve(numberStub(), thread, awayDisabledStub());
+    await handleInboundMessage(env, inboundEvent({ from: "+16135551000", to: "+16135550100", cc }));
+    expect((thread.calls[0].body as Record<string, unknown>).p_also_to).toEqual(expected);
+  });
+
   it("asks the threading transaction to record a texted opt-out hint", async () => {
     const thread = threadStub({});
     const away = awayDisabledStub();

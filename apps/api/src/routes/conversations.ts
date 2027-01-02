@@ -133,6 +133,7 @@ import {
   loadMessageTaskFlags,
   loadNoteTaskLinks,
 } from "./core/message-tasks";
+import { loadAlsoTo } from "./core/also-to";
 import { loadNoteFiles } from "./core/note-files";
 import { customerFiles, galleryPage } from "./core/gallery";
 
@@ -164,7 +165,7 @@ const MESSAGE_COLUMNS =
   "id,conversation_id,direction,body,status,segments,encoding," +
   "sent_by_user_id,error_code,error_reason,error_detail,telnyx_message_id," +
   "done_at,done_by_user_id,pinned_at,pinned_by_user_id,task_id,created_at,edited_at," +
-  "automated,automation," +
+  "automated,automation,also_to," +
   "message_attachments(id,content_type,size_bytes)";
 
 const listQuerySchema = z.object({
@@ -719,10 +720,11 @@ conversationsRoutes.get(
         .order("pinned_at", { ascending: false }),
       "pinned messages",
     ) as (Record<string, unknown> & { id: string; message_attachments: unknown[] })[];
-    const noteFiles = await loadNoteFiles(db, companyId, rows);
+    const [noteFiles, alsoTo] = await Promise.all([loadNoteFiles(db, companyId, rows), loadAlsoTo(db, companyId, rows)]);
     return c.json({
       data: rows.map(({ message_attachments, ...message }) => ({
         ...message,
+        also_to: alsoTo.get(message.id) ?? null,
         attachments: noteFiles.get(message.id) ?? message_attachments,
       })),
     });
@@ -914,7 +916,7 @@ conversationsRoutes.get(
       ? conversation.contact_phone_e164
       : null;
     const destination = threadPhone ?? contact?.phone_e164;
-    const [promoted, taskLinks, noteFiles, clock, pagedProfiles, optOutState] = await Promise.all([
+    const [promoted, taskLinks, noteFiles, alsoTo, clock, pagedProfiles, optOutState] = await Promise.all([
       // D17/T5.1: which messages have a live task over them (the stone task
       // indicator). TASKS-V2 D-D: the linked task { id, title } for task-linked
       // notes (the "on: <title>" chip).
@@ -931,6 +933,7 @@ conversationsRoutes.get(
           .filter((v): v is string => typeof v === "string"),
       ),
       loadNoteFiles(db, companyId, messagesPage.data),
+      loadAlsoTo(db, companyId, messagesPage.data),
       // #225 / D49: what time it is where they are, resolved by the SAME module
       // the send gate uses. The composer saying "9:42pm their time" and the gate
       // deciding whether a send needs confirming must not be able to disagree:
@@ -1013,6 +1016,7 @@ conversationsRoutes.get(
         data: messagesPage.data.map(
           ({ message_attachments, ...message }) => ({
             ...message,
+            also_to: alsoTo.get(message.id) ?? null,
             attachments: noteFiles.get(message.id) ?? message_attachments,
             // #722: a note has no status and so no actions.
             allowed_actions:

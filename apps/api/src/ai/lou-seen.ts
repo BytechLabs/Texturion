@@ -55,6 +55,9 @@ const time = (column: LouQuery): LouQuery => louSql`to_char(${column} at time zo
 const customer = (contact: LouQuery): LouQuery =>
   louSql`(select coalesce(nullif(btrim(c.name), ''), nullif(btrim(c.business_name), ''), c.phone_e164) from contacts as c where c.id = ${contact} limit 1)`;
 
+/** The id of a conversation's customer. */
+const customerOf = (conversation: LouQuery): LouQuery => louSql`(select v.contact_id from conversations as v where v.id = ${conversation} limit 1)`;
+
 /** The customer of a conversation. */
 const customerIn = (conversation: LouQuery): LouQuery => louSql`(select ${customer(louSql`v.contact_id`)} from conversations as v where v.id = ${conversation} limit 1)`;
 
@@ -74,6 +77,12 @@ interface Said {
 interface Calling {
   readonly key: "id" | "user_id";
   readonly read: LouQuery;
+  /**
+   * The other records whose words `read` takes: a conversation is called by its customer, so a
+   * change of that customer changes what the conversation is called. A list of their ids, as
+   * JSON. Not there where everything read is the row's own.
+   */
+  readonly from?: LouQuery;
   readonly name: (row: LouRow, said: Said) => string | null;
   readonly which: (row: LouRow, said: Said) => string | null;
   /** The name is somebody's own words, cut short, where the record has words: what the server says of one that has none is the server's. */
@@ -191,12 +200,14 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
   attachments: {
     key: "id",
     read: louSql`r.file_name as name, ${time(louSql`r.created_at`)} as at, ${customerIn(louSql`r.conversation_id`)} as who, (case r.owner_type when 'task' then (select t.title from tasks as t where t.id = r.owner_id limit 1) when 'task_comment' then (select t.title from task_comments as k join tasks as t on t.id = k.task_id where k.id = r.owner_id limit 1) end) as task`,
+    from: louSql`jsonb_build_array(${customerOf(louSql`r.conversation_id`)}, (case r.owner_type when 'task' then r.owner_id when 'task_comment' then (select k.task_id from task_comments as k where k.id = r.owner_id limit 1) end))`,
     name: plain,
     which: hangsOn,
   },
   calls: {
     key: "id",
     read: louSql`coalesce(${customer(louSql`r.contact_id`)}, nullif(btrim(r.caller_name), ''), r.caller_e164) as who, ${time(louSql`coalesce(r.started_at, r.created_at)`)} as at`,
+    from: louSql`jsonb_build_array(r.contact_id)`,
     name: withWho("callWith"),
     which: at,
   },
@@ -212,6 +223,7 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
   conversations: {
     key: "id",
     read: louSql`${customer(louSql`r.contact_id`)} as name, (select coalesce(nullif(btrim(n.label), ''), n.number_e164) from phone_numbers as n where n.id = r.phone_number_id limit 1) as line, ${time(louSql`r.created_at`)} as at`,
+    from: louSql`jsonb_build_array(r.contact_id, r.phone_number_id)`,
     name: plain,
     which: (row, said) => listed(words(row.line), at(row, said)),
   },
@@ -219,6 +231,7 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
   messages: {
     key: "id",
     read: louSql`r.body as name, r.direction as direction, ${time(louSql`r.created_at`)} as at, (case when r.direction = 'inbound' then ${customerIn(louSql`r.conversation_id`)} else ${member(louSql`r.sent_by_user_id`)} end) as by`,
+    from: louSql`jsonb_build_array((case when r.direction = 'inbound' then ${customerOf(louSql`r.conversation_id`)} else r.sent_by_user_id end))`,
     name: ownWords((row) => (row.direction === "note" ? "noWordsNote" : "noWords")),
     which: byAndAt,
     quoted: true,
@@ -226,6 +239,7 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
   payment_requests: {
     key: "id",
     read: louSql`${customer(louSql`r.contact_id`)} as who, r.amount_cents::float8 as amount, r.currency as currency, r.description as about, ${time(louSql`r.created_at`)} as at`,
+    from: louSql`jsonb_build_array(r.contact_id)`,
     name: withWho("paymentTo"),
     which: forAndAt,
   },
@@ -246,12 +260,14 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
   quotes: {
     key: "id",
     read: louSql`${customer(louSql`r.contact_id`)} as who, r.amount_cents::float8 as amount, r.currency as currency, r.description as about, ${time(louSql`r.created_at`)} as at`,
+    from: louSql`jsonb_build_array(r.contact_id)`,
     name: withWho("quoteFor"),
     which: forAndAt,
   },
   scheduled_messages: {
     key: "id",
     read: louSql`${customerIn(louSql`r.conversation_id`)} as who, ${time(louSql`r.send_at`)} as at`,
+    from: louSql`jsonb_build_array(${customerOf(louSql`r.conversation_id`)})`,
     name: withWho("textTo"),
     which: at,
   },
@@ -259,6 +275,7 @@ export const LOU_CALLED: Readonly<Record<string, Calling>> = {
   task_comments: {
     key: "id",
     read: louSql`r.body as name, ${time(louSql`r.created_at`)} as at, ${member(louSql`r.author_user_id`)} as by`,
+    from: louSql`jsonb_build_array(r.author_user_id)`,
     name: ownWords(() => "noWordsComment"),
     which: byAndAt,
     quoted: true,
@@ -387,6 +404,12 @@ export interface LouSaw extends LouSeen {
    * and it says nothing of what it was made from.
    */
   readonly mark: string;
+  /**
+   * The id of every record whose words went into the card: the ones the request names, and the
+   * ones those are called by, such as the customer of a conversation. For the server alone, to
+   * tell whether a change it made itself is what moved the mark.
+   */
+  readonly from: ReadonlySet<string>;
 }
 
 /**
@@ -464,8 +487,9 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
     if (calling === undefined) continue;
     const part = own(LOU_PART_OF, table);
     const whose = part === undefined ? louSql`null::text` : louSql`r.${louName(part.by)}::text`;
+    const columns = calling.from === undefined ? calling.read : louSql`${calling.read}, ${calling.from} as lou_from`;
     const rows = await reader.read(
-      louSql`select r.${louName(calling.key)}::text as lou_id, ${whose} as lou_part, ${calling.read} from ${louName(table)} as r where r.${louName(calling.key)} = any(${[...ids]}::uuid[])`,
+      louSql`select r.${louName(calling.key)}::text as lou_id, ${whose} as lou_part, ${columns} from ${louName(table)} as r where r.${louName(calling.key)} = any(${[...ids]}::uuid[])`,
     );
     for (const row of rows) {
       if (typeof row.lou_id === "string") read.set(`${table} ${row.lou_id}`, row);
@@ -486,12 +510,16 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
 
   const seen = proposals.map(async (proposal, index): Promise<LouSaw> => {
     const names = new Map<string, LouCalled>();
+    const from = new Set<string>();
     const whose = partsOf(proposal);
     // Each record named and what was read of it, in one order whatever order they were named in.
     const rows: [string, LouRow | null][] = [];
     for (const [table, ids] of named[index] ?? []) {
       for (const id of ids) {
-        rows.push([`${table} ${id}`, read.get(`${table} ${id}`) ?? null]);
+        const row = read.get(`${table} ${id}`) ?? null;
+        rows.push([`${table} ${id}`, row]);
+        from.add(id.toLowerCase());
+        for (const other of Array.isArray(row?.lou_from) ? row.lou_from : []) if (typeof other === "string") from.add(other.toLowerCase());
         const one = called.get(`${table} ${id}`);
         if (one === undefined) continue;
         // A part is named only as a part of the record its route names it under: a comment of another task has no name here.
@@ -502,7 +530,7 @@ export async function louSee(proposals: readonly LouProposal[], seeing: LouSeein
     const lookup: LouNames = { get: (id) => names.get(id) };
     const before = befores[index] ?? null;
     rows.sort(([one], [other]) => (one < other ? -1 : 1));
-    return { names: lookup, before, currency: seeing.currency, mark: await markOf({ op: proposal.op, ids: proposal.ids, rows, before, currency: seeing.currency }) };
+    return { names: lookup, before, currency: seeing.currency, mark: await markOf({ op: proposal.op, ids: proposal.ids, rows, before, currency: seeing.currency }), from };
   });
   return Promise.all(seen);
 }

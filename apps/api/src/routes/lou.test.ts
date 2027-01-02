@@ -647,6 +647,43 @@ describe("what a press sends through the app's own routes", () => {
     expect(lou.took).toEqual([{ status: 409, code: "opted_out", became: null, why: false }]);
   });
 
+  it("reads how many a route says it did, only where the request asks, and nothing of what it lists", async () => {
+    const several: LouSent = { method: "POST", path: "/v1/conversations/delete", body: { ids: [RECORD, PROPOSAL] }, key: PROPOSAL, went: null, many: { at: ["deleted"], asked: 2 } };
+    const answers: [() => Response, number | null][] = [
+      // A list with one entry for each is counted, and a number is read as it stands.
+      [() => Response.json({ deleted: [RECORD, PROPOSAL] }), 2],
+      [() => Response.json({ deleted: [RECORD] }), 1],
+      [() => Response.json({ deleted: [] }), 0],
+      [() => Response.json({ deleted: 2 }), 2],
+      // Nothing that can be counted stands there, or the answer cannot be read: no number is made up.
+      [() => Response.json({ deleted: "2" }), null],
+      [() => Response.json({ deleted: -1 }), null],
+      [() => Response.json({ deleted: 1.5 }), null],
+      [() => Response.json({ deleted: { count: 2 } }), null],
+      [() => Response.json({ trashed: [RECORD, PROPOSAL] }), null],
+      [() => Response.json({ deleted: null }), null],
+      [() => new Response("<html>2</html>"), null],
+      [() => new Response(null, { status: 204 }), null],
+      [() => Response.json({ deleted: [RECORD], pad: "x".repeat(200_001) }), null],
+    ];
+    for (const [answer, did] of answers) {
+      ownRoutes(answer);
+      await press(undefined, several);
+      expect(lou.took).toHaveLength(1);
+      expect(lou.took[0]).toMatchObject({ did });
+      // Which ones they were is not read.
+      expect(JSON.stringify(lou.took)).not.toContain(RECORD);
+    }
+    // A refusal is a refusal, and no number is read from it.
+    ownRoutes(() => Response.json({ deleted: [RECORD, PROPOSAL], error: { code: "forbidden" } }, { status: 403 }));
+    await press(undefined, several);
+    expect(lou.took).toEqual([{ status: 403, code: "forbidden", became: null, why: false, did: null }]);
+    // A request that asks for no number is told none.
+    ownRoutes(() => Response.json({ deleted: [RECORD, PROPOSAL] }));
+    await press();
+    expect(lou.took[0]).not.toHaveProperty("did");
+  });
+
   it("sends nothing where there is no way through the app's own routes, or the press brought no sign-in", async () => {
     // Nothing was set: a press is not a yes.
     await press();

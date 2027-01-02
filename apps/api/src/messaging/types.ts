@@ -45,6 +45,8 @@ export interface MessageRow {
   reaction_removed?: boolean;
   /** When a note's author last changed its words. */
   edited_at?: string | null;
+  /** D339: who else a received text went to. */
+  also_to?: string[] | null;
   created_at: string;
   updated_at: string;
 }
@@ -72,6 +74,8 @@ export interface TelnyxMessagePayload {
   cost?: { amount?: string; currency?: string } | null;
   from?: { phone_number?: string };
   to?: { phone_number?: string; status?: string }[];
+  /** Everybody else in a group text. Telnyx lists our own number here too. */
+  cc?: unknown;
   errors?: { code?: string; title?: string; detail?: string }[];
   media?: { url?: string; content_type?: string; size?: number }[];
 }
